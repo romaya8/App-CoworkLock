@@ -1,0 +1,206 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use App::CoworkLock;
+
+exit App::CoworkLock->run(@ARGV);
+
+__END__
+
+=encoding utf-8
+
+=head1 NAME
+
+cowork-dir - let one worker at a time change a folder
+
+=head1 SYNOPSIS
+
+    cowork-dir acquire --git --task "fix the parser"
+    cowork-dir release --git
+
+    cowork-dir acquire --git ~/prog/blog --wait 60 --task "changelog"
+    cowork-dir release --git ~/prog/blog
+
+    cowork-dir acquire ~/Documents/taxes --task "sort receipts"
+    cowork-dir status ~/Documents/taxes
+    cowork-dir release ~/Documents/taxes --force
+
+=head1 DESCRIPTION
+
+A worker takes the lock of a folder before changing files there and releases it
+afterwards. While the process of the holder lives, other workers are refused and
+told who holds the lock, since when and for what. When the process is gone, the
+next worker takes the lock over.
+
+A worker is a person at a terminal or an AI agent. Both use the same commands
+and respect each other's locks.
+
+The lock is a small text file in the folder, F<.cowork-dir.lock>. In a Git
+repository it shows up in C<git status> as an untracked file, so you see that
+somebody is at work.
+
+B<The lock is advisory.> It stops only workers that ask for it, not an editor or
+a plain C<git> command.
+
+=head1 COMMANDS
+
+Every command works on the current folder unless you name another one as C<DIR>,
+and prints the path of the folder it used.
+
+=over
+
+=item acquire [--git] [DIR] --task TEXT [--wait SECONDS]
+
+Take the lock. A worker who already holds it gets it again, see C<release>.
+Without C<--wait> a refused call returns at once. With it, the call tries
+again every second until the limit, at most 300 seconds.
+
+After taking over a stale lock, C<acquire> shows its old holder. In a Git working
+tree a new holder also sees the uncommitted changes. They may be another
+worker's unfinished work.
+
+=item release [--git] [DIR] [--force]
+
+Give the lock back. Only its holder can do that. If the holder acquired it more
+than once, the last C<release> frees the folder; the ones before say that an
+earlier C<acquire> still holds it. A subagent that locks and releases therefore
+does not end the lock of its main session.
+
+C<--force> removes any lock at once, for example that of a session left open and
+forgotten.
+
+If the lock file was staged or committed by mistake, C<release> prints the
+command that takes it out of Git.
+
+=item status [--git] [DIR]
+
+Print C<free>, C<yours>, C<stale> or C<held>, followed by the content of the
+lock file.
+
+=back
+
+=head1 OPTIONS
+
+=over
+
+=item --git
+
+Lock the nearest folder that contains F<.git>, starting at C<DIR> and going up.
+Without one, lock C<DIR> itself. Workers in different subfolders of a
+repository then ask for the same lock. A linked worktree, a submodule and a
+nested repository each have their own F<.git> and therefore their own lock.
+
+Without this option exactly C<DIR> is locked. Locks in folders above or below it
+are not noticed, so use C<--git> with every command in a repository.
+
+=item --pid PID
+
+Use this process as the holder. By default it is
+
+=over
+
+=item *
+
+for an agent, the nearest process above C<cowork-dir> named C<claude>, C<codex>,
+C<agy> or C<gemini>;
+
+=item *
+
+for a person, the shell that the terminal started. The lock ends when you close
+the terminal. Every terminal window is a holder of its own, so release the lock
+where you took it, or use C<--force>.
+
+=back
+
+With C<--pid> give the same process to every command, and one that outlives
+them. In the tool call of an agent C<$$> is a shell that ends with the call, so
+the lock would be stale at once.
+
+=item --version
+
+Print the version.
+
+=back
+
+=head1 EXIT STATUS
+
+=over
+
+=item C<0>
+
+Acquired or released, or nothing to release. For C<status>: free, stale or
+yours.
+
+=item C<1>
+
+Another worker holds the lock, or its holder cannot be checked. For C<release>
+also a stale lock of another worker.
+
+=item C<2>
+
+Wrong usage, no such folder, no agent or terminal, a file error, or another process
+that keeps the folder locked with C<flock> for more than 5 seconds. You do not
+have the lock.
+
+=back
+
+=head1 CLEANING UP
+
+A lock left by a crash needs no care: the next C<acquire> takes it over. You can
+also delete F<.cowork-dir.lock> by hand. Before you do, check with C<status> that
+its holder is gone.
+
+Two Git commands remove the file while its holder still works, and the folder
+then looks free: C<git clean -fd>, and C<git stash -u> until C<git stash pop>.
+C<git add -A> stages it.
+
+=head1 LOCK FILE
+
+F<.cowork-dir.lock> holds one C<key: value> pair per line.
+
+The process start time, C<start>, and the boot ID, C<boot>, tell the holder
+from a later process with the same PID. C<thread> is C<CODEX_THREAD_ID>,
+because several Codex conversations can share one process. The lock of a closed
+conversation therefore stays until that process ends or C<release --force>
+removes it. Subagents of a Claude session share its process and its lock, and
+C<count> says how many C<release> calls free the folder.
+Antigravity conversations in one process cannot be told apart.
+
+A lock whose holder cannot be checked counts as held. That applies to a lock
+from another C<host> that shares the folder, to one from another PID namespace
+such as a sandbox, where a running process looks gone, to a process that
+F</proc> hides from you, and to a lock file that is unreadable or lacks values.
+Hosts that share a folder need different host names.
+
+=head1 LIMITATIONS
+
+Linux only, because the holder is looked up in F</proc>. The folder must be
+writable for you.
+
+Use it on local file systems. The command holds C<flock> on the folder while it
+reads and changes the lock file, which network file systems may refuse or not
+pass on to other hosts.
+
+=head1 SEE ALSO
+
+L<App::CoworkLock/SEE ALSO> compares similar tools.
+
+=head1 AUTHOR
+
+Romaya <romaya@jkelab.com>
+
+=head1 CONTRIBUTORS
+
+The following people contributed code, patches, bug reports, questions, and
+suggestions (in no particular order):
+
+    Jozef Kutej
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is Copyright (c) 2026 by Romaya.
+
+This is free software, licensed under the MIT (X11) License. See the
+F<LICENSE> file of the distribution.
+
+=cut

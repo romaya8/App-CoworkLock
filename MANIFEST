@@ -1,0 +1,19 @@
+AGENTS.md
+bin/cowork-dir
+Build.PL
+Changes
+docs/cowork-dir/development.md
+docs/cowork-dir/skills/cowork-dir/README.md
+docs/cowork-dir/skills/cowork-dir/SKILL.md
+lib/App/CoworkLock.pm
+lib/App/CoworkLock/SPc.pm
+LICENSE
+MANIFEST			This list of files
+MANIFEST.SKIP
+README.md
+t/01_lock.t
+xt/author/distmeta.t
+xt/author/pod-syntax.t
+xt/author/staged-install.t
+META.yml
+META.json

@@ -1,0 +1,29 @@
+# Version control, editor files, and local development data
+^\.
+^local/
+^tmp/
+\b(?:RCS|CVS)\b
+,v$
+\B\.svn\b
+\.cvsignore$
+\.svnignore$
+[~#]$
+\.(?:tmp|old|bak)$
+
+# Local task records and skill development exercises
+^TODO.*\.md$
+^CLAUDE\.local\.md$
+^docs/todo/
+^docs/cowork-dir/skills/cowork-dir/exams/
+
+# Build products
+^Build$
+^_build(?:/|$)
+^blib(?:/|$)
+^MYMETA\.
+^Makefile(?:\.PL)?$
+^pm_to_blib$
+^blibdirs$
+^cover_db/
+^App-CoworkLock-
+\.tar\.gz$
