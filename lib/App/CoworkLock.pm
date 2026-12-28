@@ -17,6 +17,7 @@ my @FIELDS     = qw(pid start boot host pidns thread worker user since count tas
 my @IDENTITY   = qw(pid start boot pidns thread);
 my $MAX_WAIT   = 300;
 my $GUARD_WAIT = 5;
+my $COMMITS    = 5;
 my %IS_AGENT   = map {$_ => 1} qw(claude codex agy gemini);
 
 sub run {
@@ -72,7 +73,10 @@ sub acquire {
     }
     my $changes = uncommitted($dir);
     print "cannot list uncommitted changes, git status failed\n" if !defined $changes;
-    print "uncommitted changes:\n", $changes if length $changes;
+    print "WARNING: uncommitted changes, somebody may still be working on them:\n", $changes if length $changes;
+    my $commits = last_commits($dir);
+    print "cannot list the last commits, git log failed\n" if !defined $commits;
+    print "last commits:\n", $commits if length $commits;
     return 0;
 }
 
@@ -241,12 +245,28 @@ sub uncommitted {
     return git_status($dir, '.', ":(exclude)$LOCK_FILE");
 }
 
+# Empty outside a Git working tree and before the first commit, undef when git
+# fails.
+sub last_commits {
+    my ($dir) = @_;
+    my $root = git_root($dir) // return '';
+    return '' if !defined git($dir, qw(rev-parse --quiet --verify HEAD));
+    # A path hides merges, so name one only for a subfolder.
+    return git($dir, 'log', "-$COMMITS", '--no-show-signature', '--format=%h %cr, %an: %s', $dir eq $root ? () : ('--', '.'));
+}
+
 sub git_status {
     my ($dir, @paths) = @_;
+    return git($dir, 'status', '--short', '--', @paths);
+}
+
+# The output of a git command, undef when it fails.
+sub git {
+    my ($dir, @args) = @_;
     # Git sets these in hooks. They would override the directory.
     delete local @ENV{qw(GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE)};
     no warnings 'exec';
-    open(my $fh, '-|', 'git', '-C', $dir, 'status', '--short', '--', @paths) or return;
+    open(my $fh, '-|', 'git', '-C', $dir, @args) or return;
     my $output = join '', <$fh>;
     return close $fh ? $output : undef;
 }

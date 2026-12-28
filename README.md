@@ -25,6 +25,8 @@ $ git status --short
   repository from any subfolder.
 - **Crashes:** a lock belongs to a process. When the process is gone, the next
   worker takes the lock over and sees what was left uncommitted.
+- **Signs of other work:** in a Git repository, `acquire` warns about
+  uncommitted changes and lists the last five commits.
 - **No service, no database:** one Perl script that needs only core modules at
   run time.
 

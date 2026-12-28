@@ -56,8 +56,24 @@ Without C<--wait> a refused call returns at once. With it, the call tries
 again every second until the limit, at most 300 seconds.
 
 After taking over a stale lock, C<acquire> shows its old holder. In a Git working
-tree a new holder also sees the uncommitted changes. They may be another
-worker's unfinished work.
+tree a new holder also sees:
+
+=over
+
+=item *
+
+a warning with the uncommitted changes, if there are any. They may be the
+unfinished work of somebody who did not take the lock;
+
+=item *
+
+the last five commits with their age and author. If one is newer than your copy
+of a file, read the file again before you edit it. Without C<--git>, a subfolder
+of a repository shows only the commits that changed it.
+
+=back
+
+Neither changes the exit status.
 
 =item release [--git] [DIR] [--force]
 

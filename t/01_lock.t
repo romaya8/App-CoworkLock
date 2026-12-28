@@ -18,6 +18,7 @@ my $test_pid = $$;
 my @children;
 
 delete $ENV{CODEX_THREAD_ID};
+$ENV{LC_ALL} = 'C';    # git translates the age of commits
 umask 0077;
 
 subtest 'one holder' => sub {
@@ -229,13 +230,32 @@ subtest 'uncommitted changes are shown to a new holder' => sub {
     is_run([$repo, 'acquire', @pid, '--task', 'x'], 0, qr/\Aacquired: \Q$repo\E\n\z/, 'clean tree');
     run($repo, 'release', @pid);
     spew("$repo/left-over.txt", "x\n");
-    is_run([$repo, 'acquire', @pid, '--task', 'x'], 0, qr/^uncommitted changes:\n\?\? left-over\.txt$/m, 'changes left by someone else');
+    is_run([$repo, 'acquire', @pid, '--task', 'x'], 0, qr/\Aacquired: \Q$repo\E\nWARNING: uncommitted changes, somebody may still be working on them:\n\?\? left-over\.txt\n\z/, 'warns about changes left by someone else');
     is_run([$repo, 'acquire', @pid, '--task', 'y'], 0, qr/\Aacquired: \Q$repo\E\nyou already held it for: x\n\z/, 'not repeated for the holder');
     run($repo, 'release', '--force', @pid);
     git($repo, 'add', 'left-over.txt');
     git($repo, 'commit', '-q', '-m', 'x');
     local $ENV{GIT_DIR} = new_repo() . '/.git';
-    is_run([$repo, 'acquire', @pid, '--task', 'x'], 0, qr/\Aacquired: \Q$repo\E\n\z/, 'GIT_DIR of another repository is ignored');
+    is_run([$repo, 'acquire', @pid, '--task', 'x'], 0, qr/^acquired: \Q$repo\E\n(?!.*WARNING).*^last commits:\n\w+ .*: x$/ms, 'GIT_DIR of another repository is ignored');
+};
+
+subtest 'the last commits are shown to a new holder' => sub {
+    my $repo = new_repo();
+    my @pid  = ('--pid', holder());
+    mkdir "$repo/$_" or die "mkdir: $!" for qw(lib docs);
+    for my $n (1 .. 6) {
+        my $file = $n == 2 ? 'docs/a.txt' : 'lib/a.txt';
+        spew("$repo/$file", "$n\n");
+        git($repo, 'add', $file);
+        git($repo, 'commit', '-q', '-m', "change $n");
+    }
+    my $line = sub {qr/[0-9a-f]{7,} \d+ seconds? ago, t: change $_[0]\n/};
+    my $five = join '', map {$line->($_)} reverse 2 .. 6;
+    is_run([$repo, 'acquire', @pid, '--task', 'x'], 0, qr/\Aacquired: \Q$repo\E\nlast commits:\n$five\z/, 'five, the newest first');
+    is_run([$repo, 'acquire', @pid, '--task', 'y'], 0, qr/\Aacquired: \Q$repo\E\nyou already held it for: x\n\z/, 'not repeated for the holder');
+
+    my $docs = $line->(2);
+    is_run(["$repo/docs", 'acquire', @pid, '--task', 'x'], 0, qr/^last commits:\n$docs\z/m, 'a subfolder shows only its own');
 };
 
 subtest 'a folder without git' => sub {
