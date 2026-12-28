@@ -132,6 +132,10 @@ With C<--pid> give the same process to every command, and one that outlives
 them. In the tool call of an agent C<$$> is a shell that ends with the call, so
 the lock would be stale at once.
 
+=item --help, -h
+
+Print a short help.
+
 =item --version
 
 Print the version.

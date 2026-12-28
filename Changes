@@ -3,6 +3,7 @@ Revision history for App-CoworkLock
 NEXT
     - acquire: show uncommitted changes as a warning
     - acquire: list the last five commits
+    - add --help and -h
 
 0.001
     - initial release

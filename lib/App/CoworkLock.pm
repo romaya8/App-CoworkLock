@@ -31,7 +31,8 @@ sub run {
 sub main {
     my (@args) = @_;
     my %opt = (wait => 0);
-    GetOptionsFromArray(\@args, \%opt, 'pid=i', 'task=s', 'wait=i', 'force', 'git', 'version') or return usage();
+    GetOptionsFromArray(\@args, \%opt, 'pid=i', 'task=s', 'wait=i', 'force', 'git', 'version', 'help|h') or return usage();
+    return help() if $opt{help};
     if ($opt{version}) { print "cowork-dir $VERSION\n"; return 0 }
     my $command  = shift @args // '';
     my %commands = (acquire => \&acquire, release => \&release, status => \&status);
@@ -292,6 +293,32 @@ sub folder {
 sub fail {
     my ($message) = @_;
     die "$message\n";
+}
+
+sub help {
+    print <<"END_HELP";
+usage: cowork-dir acquire [--git] [DIR] --task TEXT [--wait SECONDS]
+       cowork-dir release [--git] [DIR] [--force]
+       cowork-dir status  [--git] [DIR]
+
+Let one worker at a time change a folder, by default the current one.
+
+  acquire         take the lock
+  release         give the lock back
+  status          show whether the folder is locked, and by whom
+
+  --git           lock the root of the Git repository that contains DIR
+  --task TEXT     what you are going to do, shown to others
+  --wait SECONDS  keep trying to acquire, at most $MAX_WAIT seconds
+  --force         release the lock of another worker
+  --pid PID       process that holds the lock, by default your agent or shell
+  --version       print the version
+  -h, --help      print this help
+
+Exit status: 0 done, 1 held by another worker, 2 error.
+See perldoc cowork-dir for the manual.
+END_HELP
+    return 0;
 }
 
 sub usage {

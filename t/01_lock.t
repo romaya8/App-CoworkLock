@@ -345,6 +345,15 @@ subtest 'git that is slow or fails' => sub {
     finish($release);
 };
 
+subtest 'help on request' => sub {
+    my $help = qr/\Ausage: cowork-dir .*^  acquire .*^  release .*^  status .*--task.*--wait.*--pid.*perldoc cowork-dir/ms;
+    for my $args ('--help', '-h', 'acquire --help') {
+        my $output = qx{"$^X" "-I$dist/lib" "$script" $args 2>/dev/null};
+        is($?, 0, "$args is no error");
+        like($output, $help, 'and prints the help to standard output');
+    }
+};
+
 subtest 'usage errors' => sub {
     my $repo = new_repo();
     my @pid  = ('--pid', holder());
